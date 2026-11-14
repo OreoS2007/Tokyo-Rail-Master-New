@@ -86,7 +86,7 @@ GitHub Pages（https://oreos2007.github.io/Tokyo-Rail-Master-New/）で公開し
   - 使い方は `tools\README.md`
   - `locks\`：作業中の印（上の「ほかの会話と同じファイルを扱うための決まり」の6）
   - `tools\compare.js`：乱数と時刻を固定して全ゲームの主な画面を順に開き、画面の HTML を記録する（ファイル分割のときに使った）。新旧2つの版で同じ記録になれば「見た目・動きが変わっていない」と言える。使い方は README
-- 変更の前後比較：公開中の版を `tools\` の下にまるごと取り出し（`git archive HEAD | tar -x -C tools\old`）、`http://localhost:8765/old/index.html` で開いて、同じ処理の出力（地図のSVGなど）を比べると「意図しない変化がない」ことを確かめられる（`serve.ps1` は、リポジトリにないファイルを `tools\` から探す）
+- 変更の前後比較：公開中の版を `tools\` の下にまるごと取り出し（PowerShell で `tools\old` を空にして作り、`& $g archive -o tools\old.tar HEAD; tar -xf tools\old.tar -C tools\old`。`|` でつなぐと PowerShell 5.1 ではデータが壊れるので、いったん tar ファイルにする）、`http://localhost:8765/old/index.html` で開いて、同じ処理の出力（地図のSVGなど）を比べると「意図しない変化がない」ことを確かめられる（`serve.ps1` は、リポジトリにないファイルを `tools\` から探す）
 
 ### 共用している部分（変えたら全ゲームを確認）
 
