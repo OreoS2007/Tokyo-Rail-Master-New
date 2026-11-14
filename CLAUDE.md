@@ -1,7 +1,28 @@
 # 地理マスター
 
-index.html 1ファイルで完結する学習ゲーム（リポジトリ名は Tokyo-Rail-Master-New）。
+地理の学習ゲーム（リポジトリ名は Tokyo-Rail-Master-New）。
 GitHub Pages（https://oreos2007.github.io/Tokyo-Rail-Master-New/）で公開している。
+
+### ファイルの構成（2026-11-14 に1ファイルから分割）
+
+| ファイル | 中身 |
+|---|---|
+| `index.html` | 画面の骨組み・画面下の出典欄・ファイルの読み込み（共用） |
+| `css/style.css` | 見た目（共用） |
+| `js/common.js` | 小さな道具（`$` `el` `pick` `shuffle` `cap` `decPath` `sv` `tx`）、`askConfirm` `leaveOk` `render`（共用） |
+| `js/rail.js` | 東京路線マスター |
+| `js/geo-tokyo.js` | 東京地理マスター（`WARD_FILL` `WARD_ADJ` もここ） |
+| `js/geo-national.js` | 全国地理マスター（47都道府県・旧国名） |
+| `js/main.js` | ゲーム選択画面・画面の一覧 `SCREENS` `OUTER_VIEWS`・起動処理（共用） |
+| `data/rail.js` | 23区・駅・路線のデータ `D`、名所 `SPOTS`、アイコン `ICONS` |
+| `data/pref.js` | 都道府県の境界 `PREF_PACKED`・隣接 `PREF_ADJ` |
+| `data/kuni.js` | 旧国の境界 `KUNI_PACKED`・読み `KUNI_YOMI`・隣接 `KUNI_ADJ` |
+
+- 読み込みは `index.html` の `<script src>` で、この順：data/rail → common → rail → geo-tokyo → data/pref → data/kuni → geo-national → main。**順番を変えない**（後のファイルが、読み込みの時点で前のファイルの変数・関数を使っている。例：geo-tokyo は `WARDS`、geo-national は `PREF_PACKED`）
+- 普通の `<script>`（モジュールではない）なので、どのファイルの `const`・関数も全ファイルから使える。ただし、読み込みの時点で動く処理（`const X=...` の計算など）が使えるのは、それより前に読み込んだファイルのものだけ
+- 新しい画面を足したら、`js/main.js` の `SCREENS` に登録する（全ゲームを読み込んだあとでないと作れないため main に置いている）
+- **ファイルを変えたら、`index.html` の読み込みの `?v=日付` を新しい日付にする**（公開ページで、ブラウザに残った古いファイルと新しいファイルが混ざるのを防ぐ）。全ファイル同じ日付でよい
+- 道具（Node.js など）を使わずに動く作りにしている。まとめ直し（ビルド）の手順はない
 
 ゲーム選択画面に、次の3つをこの順で並べる。
 
@@ -28,7 +49,7 @@ GitHub Pages（https://oreos2007.github.io/Tokyo-Rail-Master-New/）で公開し
 
 ### ほかの会話と同じファイルを扱うための決まり
 
-3つのゲームは同じ `index.html` に入っていて、ゲームごとに別の会話で作業する。ほかの会話の変更を消さないために:
+ゲームごとにファイルは分かれているが（上の「ファイルの構成」）、`index.html`・`css/style.css`・`js/common.js`・`js/main.js` は全ゲームで共用している。ゲームごとに別の会話で作業するので、ほかの会話の変更を消さないために:
 
 1. **作業を始める前**に、GitHub の最新を取り寄せる（`git pull --ff-only`）。手元に送っていない変更が残っていたら、勝手に消さずに利用者に聞く
 2. **GitHub に送る直前**にも、もう一度取り寄せる。ほかの会話の変更が入っていたら、自分の変更と合わせた状態でもう一度動作確認してから送る
@@ -37,7 +58,7 @@ GitHub Pages（https://oreos2007.github.io/Tokyo-Rail-Master-New/）で公開し
 5. 新しいゲームを追加するときは、ゲーム選択画面（`screenGameSelect`）にボタンを足し、このファイルの冒頭の一覧とゲームの節（使ったデータ・出典・利用条件・決めたこと）を追加する
 6. **作業中の印を置く**（2026-10-06 追加）。1〜2 の取り寄せでは、ほかの会話が直している最中で、まだ記録も送信もしていない変更は見えないため
    - 置き場所：`ドキュメント\Tokyo-Master-Data\locks\`（GitHub には入れない）。会話ごとに `担当ゲーム名.txt`（例：`東京路線マスター.txt`）を1つ置く
-   - 中身：担当ゲーム、直している場所（関数名・画面・CLAUDE.md の節など）、内容、開始日時
+   - 中身：担当ゲーム、直している場所（ファイル名・関数名・画面・CLAUDE.md の節など）、内容、開始日時
    - **ファイルを書き換える前に**、まず `locks\` のほかの会話の印を読む。同じ場所、または共用の部分（下の「共用している部分」）をほかの会話が直していたら、手を付けずに利用者に聞く
    - 重なりがなければ、自分の印を書いてから作業を始める。直す場所が変わったら印も書き直す
    - GitHub に送り、公開ページへの反映を確かめたら、自分の印を消す
@@ -64,22 +85,24 @@ GitHub Pages（https://oreos2007.github.io/Tokyo-Rail-Master-New/）で公開し
   - `tools\Shp.cs`、`tools\mapshaper-tool.html`：境界データの加工・測定用
   - 使い方は `tools\README.md`
   - `locks\`：作業中の印（上の「ほかの会話と同じファイルを扱うための決まり」の6）
-- 変更の前後比較：`git cat-file -p HEAD:index.html > tools\old.html` で公開中の版を保存し、同じ処理の出力（地図のSVGなど）を比べると「意図しない変化がない」ことを確かめられる
+  - `tools\compare.js`：乱数と時刻を固定して全ゲームの主な画面を順に開き、画面の HTML を記録する（ファイル分割のときに使った）。新旧2つの版で同じ記録になれば「見た目・動きが変わっていない」と言える。使い方は README
+- 変更の前後比較：公開中の版を `tools\` の下にまるごと取り出し（`git archive HEAD | tar -x -C tools\old`）、`http://localhost:8765/old/index.html` で開いて、同じ処理の出力（地図のSVGなど）を比べると「意図しない変化がない」ことを確かめられる（`serve.ps1` は、リポジトリにないファイルを `tools\` から探す）
 
 ### 共用している部分（変えたら全ゲームを確認）
 
-- `SCREENS` / `OUTER_VIEWS` / `render()`：画面切り替えの中心
-- `askConfirm()`（画面内の確認ダイアログ）、`leaveOk()`（途中で移動するときの確認）
-- `screenGameSelect`（ゲーム選択）と、画面下の出典欄（`<p class="foot">`）
-- `el`, `pick`, `shuffle`, `cap`, `decPath`（地図データの展開）, `sv`, `tx` などの小さな道具
-- CSS（先頭の `<style>`）
+- `render()`（`js/common.js`）と `SCREENS` / `OUTER_VIEWS`（`js/main.js`）：画面切り替えの中心
+- `askConfirm()`（画面内の確認ダイアログ）、`leaveOk()`（途中で移動するときの確認）（`js/common.js`）
+- `screenGameSelect`（ゲーム選択、`js/main.js`）と、画面下の出典欄（`index.html` の `<p class="foot">`）
+- `el`, `pick`, `shuffle`, `cap`, `decPath`（地図データの展開）, `sv`, `tx` などの小さな道具（`js/common.js`）
+- CSS（`css/style.css`）
+- 23区の形 `WARDS`（`js/rail.js` で `data/rail.js` から作る。東京地理マスターも使う）と、23区の隣接 `WARD_ADJ`（`js/geo-tokyo.js`。路線マスターの区の色分けも使う）
 
 ### 作りのルール
 
 - ブラウザ標準の `confirm()` は使わない。アプリ内ブラウザなどで表示されず常にキャンセル扱いになり、画面を移動できなくなる不具合があった（2026-09-29）。確認は `askConfirm()` を使う
   - 例外：管理者ページのアカウント記録削除だけはまだ `confirm()`。表示されない環境では「削除しない」側に倒れるので安全
 - 地図の色で、正解＝緑（`#4FA85A`）・不正解＝赤（`#D5555A`）を使うので、区分の色に緑・赤は使わない
-- 地図データは Google polyline 形式（精度1e5、lat→lon の順）で文字列に詰めて埋め込み、`decPath` で展開する
+- 地図データは Google polyline 形式（精度1e5、lat→lon の順）で文字列に詰めて `data/` のファイルに入れ、`decPath` で展開する
 
 ---
 
@@ -87,6 +110,7 @@ GitHub Pages（https://oreos2007.github.io/Tokyo-Rail-Master-New/）で公開し
 
 - 23区の56路線・485駅。クイズ4形式（地図タップ・4択・経路・スポット）、学習モード、復習（間隔反復）、記録、アカウント、管理者モード
 - データ：国土数値情報（N03 行政区域・N02 鉄道・S12 駅別乗降客数）を加工して埋め込み済み。区界は許容誤差50mで簡略化、乗降客数は2024年度値
+- ファイル：`js/rail.js`（プログラム）、`data/rail.js`（データ）。確認テストの地図ボタンの片付け `removeCheckMap` は共用の `render()`（`js/common.js`）から呼ばれる
 - 主なコード：路線・駅・区のデータ → デコード → 経路探索（`route`）→ 地図（`buildMap`）→ 出題（`GEN`）→ 学習モード（`screenLearn`/`screenLine`/`screenMemo`/`screenCheck`）→ 復習（`startReview`）→ 記録（`screenStats`）→ 管理者（`screenAdmin`）→ ログイン（`screenLogin`）
 - 画面上部の「東京路線マスター」ロゴを押すとゲーム選択に戻る（`signRow`）
 - クイズ（`state.session`）・確認テスト（`state.check`）は、終わったら必ず null に戻す（残ると「進行中」扱いで、移動のたびに中断確認が出続ける。2026-09-29 に修正）
@@ -105,6 +129,7 @@ GitHub Pages（https://oreos2007.github.io/Tokyo-Rail-Master-New/）で公開し
 ## 東京地理マスター
 
 - 23区クイズ（画面：`geoTokyo` → `geoQuiz` → `geoResult`）
+- ファイル：`js/geo-tokyo.js`（区の形 `WARDS` は `js/rail.js` で作ったものを使う）
 - 主なコード：`WARD_ADJ`（23区の隣接。手作りのリスト。路線マスターの区の色分けでも使う）、`buildWardMap`、`genGeoQ`
 - 地図の区の色は `WARD_FILL`（8色）。路線マスターの地図とは別
 - 区の形は路線マスターと同じ `WARDS` を使う（共用）
@@ -119,6 +144,8 @@ GitHub Pages（https://oreos2007.github.io/Tokyo-Rail-Master-New/）で公開し
 ## 全国地理マスター
 
 画面：`geoNational`（メニュー）→ `geoPrefQuiz`/`geoPrefResult`、`geoKuniQuiz`/`geoKuniResult`
+
+ファイル：`js/geo-national.js`（プログラム。出典・加工方法の説明も先頭と旧国名の節にある）、`data/pref.js`・`data/kuni.js`（データ）
 
 ### 共通の地図の仕組み
 
