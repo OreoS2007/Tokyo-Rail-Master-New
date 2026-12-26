@@ -1,4 +1,4 @@
-/* 東京地理マスター（23区クイズ・23区外クイズ） */
+/* 東京地理マスター（23区クイズ・23区外クイズ・有名な地名クイズ） */
 /* 23区クイズ（東京地理マスター）の地図の区の色 */
 const WARD_FILL=['#5B9BD5','#70AD47','#D4A017','#C0504D','#8064A2','#4BACC6','#E08A3C','#6FA88A'];
 
@@ -90,7 +90,7 @@ const TAMA = (()=>{
     color[n] = PAL.map((c,k)=>PAL[(i+k)%PAL.length]).find(c=>used.indexOf(c)<0) || PAL[i%PAL.length];
   });
   return {W:W, X0:X0, Y0:Y0, MAIN_H:MAIN_H, BY:BY, BH:BH, BOX:BOX, names:names, rings:rings, label:label,
-    box:box, color:color, isIsland:n=>!!boxOfIsland[n], view:[X0, Y0, W, MAIN_H+BH+20]};
+    box:box, color:color, proj:proj, isIsland:n=>!!boxOfIsland[n], view:[X0, Y0, W, MAIN_H+BH+20]};
 })();
 
 /* 地図のセット。クイズ・確認用の地図・解説は、どのセットでも同じ処理を使う。
@@ -102,8 +102,66 @@ const GEO_SETS = {
     full:n=>n, near:(a,b)=>TAMA_NEAR.some(p=>p.indexOf(a)>=0 && p.indexOf(b)>=0),
     adjNote:n=>TAMA_KU[n] ? '（23区では'+TAMA_KU[n].join('、')+'とも接しています）' : '', view:TAMA.view}
 };
+/* 有名な地名クイズ（地図・区市町村名は、上の2つのセットと同じものを使う） */
+GEO_SETS.placeKu = Object.assign({}, GEO_SETS.ku, {title:'有名な地名クイズ（23区）', places:PLACES_KU});
+GEO_SETS.placeTama = Object.assign({}, GEO_SETS.tama, {title:'有名な地名クイズ（23区外）', places:PLACES_TAMA});
 const geoSet = ()=>GEO_SETS[state.geo.set];
-const buildGeoMap = o=>state.geo.set==='tama' ? buildTamaMap(o) : buildWardMap(o);
+const buildGeoMap = o=>geoSet().view===TAMA.view ? buildTamaMap(o) : buildWardMap(o);
+
+/* 有名な地名クイズの解説の地図に重ねる、地名の印と答えの区市町村名。
+   区市町村名は、印やほかの名前と重ならない場所を順に探して置く（小さい区市町村は、形を隠さないよう外側に） */
+function placeLayout(o, view, boxOf, full){
+  const U = view[2]/340, p = o.place, right = view[0]+view[2];
+  const isle = TAMA_PACKED[p[2][0]] && TAMA.isIsland(p[2][0]);
+  const at = isle ? TAMA.proj(p[2][0])([p[3],p[4]]) : [px(p[3]), py(p[4])];
+  const rect = (x,y,n,s)=>[x-n*s*.54, y-s*.6, x+n*s*.54, y+s*.6];
+  const cross = (a,b)=>a[0]<b[2] && b[0]<a[2] && a[1]<b[3] && b[1]<a[3];
+  const items = [], rects = [[at[0]-6*U, at[1]-18*U, at[0]+6*U, at[1]+U]];
+  const add = (s,x,y,size,color)=>{ items.push({s,x,y,size,color}); rects.push(rect(x,y,s.length,size)); };
+  const S = 12*U, half = p[0].length*S*.54;
+  const x = at[0]+9*U+half*2 < right-3*U ? at[0]+9*U+half : at[0]-9*U-half;
+  add(p[0], x, at[1]-11*U, S, '#FFE27A');
+  const boxRect = b=>[b.cx-b.w/2, b.cy-b.h/2, b.cx+b.w/2, b.cy+b.h/2], lines = [];
+  o.marks.forEach(m=>{
+    const b = boxOf(m.key), own = boxRect(b), s = full(m.key), h = 11*U, w = s.length*h*.54;
+    const roomy = b.w > w*2.2 && b.h > h*2.2;        // 名前が中に収まる大きさか
+    const others = o.marks.filter(k=>k.key!==m.key).map(k=>boxRect(boxOf(k.key)));
+    let best = null;
+    for(let dx=-90; dx<=90; dx+=6) for(let dy=-90; dy<=90; dy+=6){
+      const x = b.cx+dx*U, y = b.cy+dy*U, r = rect(x,y,s.length,h);
+      if(r[0]<view[0]+2*U || r[2]>right-2*U || r[1]<view[1]+2*U || r[3]>view[1]+view[3]-2*U || rects.some(t=>cross(r,t))) continue;
+      const cost = Math.hypot(dx,dy) + (others.some(t=>cross(r,t)) ? 45 : 0) + (!roomy && cross(r,own) ? 30 : 0);
+      if(!best || cost<best.cost) best = {x,y,r,cost};
+    }
+    best = best || {x:b.cx, y:b.cy, r:rect(b.cx,b.cy,s.length,h)};
+    /* 名前を形の外に置いたときは、形と線で結ぶ */
+    if(best.x<own[0] || best.x>own[2] || best.y<own[1] || best.y>own[3])
+      lines.push([Math.max(best.r[0],Math.min(best.r[2],b.cx)), Math.max(best.r[1],Math.min(best.r[3],b.cy)), b.cx, b.cy]);
+    add(s, best.x, best.y, h, '#fff');
+  });
+  return {
+    items:items, rects:rects, at:at,
+    hits:(x,y,n,size)=>rects.some(t=>cross(rect(x,y,n,size),t)),
+    draw:svg=>{
+      const [X,Y] = at, f = v=>v.toFixed(1);
+      lines.forEach(l=>{
+        svg.appendChild(sv('line',{x1:f(l[0]),y1:f(l[1]),x2:f(l[2]),y2:f(l[3]),stroke:'#fff','stroke-width':f(1.1*U)}));
+        svg.appendChild(sv('circle',{cx:f(l[2]),cy:f(l[3]),r:f(2*U),fill:'#fff'}));
+      });
+      svg.appendChild(sv('path',{class:'geo-pin', d:'M'+f(X)+' '+f(Y)+'C'+f(X-2*U)+' '+f(Y-5*U)+' '+f(X-5.5*U)+' '+f(Y-7*U)+' '+f(X-5.5*U)+' '+f(Y-11*U)
+        +'A'+f(5.5*U)+' '+f(5.5*U)+' 0 1 1 '+f(X+5.5*U)+' '+f(Y-11*U)+'C'+f(X+5.5*U)+' '+f(Y-7*U)+' '+f(X+2*U)+' '+f(Y-5*U)+' '+f(X)+' '+f(Y)+'Z',
+        fill:'#FFD23F', stroke:'#0B1319', 'stroke-width':f(1.2*U)}));
+      svg.appendChild(sv('circle',{cx:f(X), cy:f(Y-11*U), r:f(2*U), fill:'#0B1319'}));
+      items.forEach(i=>{
+        const t = tx(i.x, i.y+i.size*.36, 'geo-wardname', i.s);
+        t.setAttribute('font-size', f(i.size)+'px');
+        t.style.strokeWidth = f(3*U)+'px'; t.style.fill = i.color;
+        svg.appendChild(t);
+      });
+    }
+  };
+}
+
 
 /* タップしたときの動き（23区・23区外で共通）。
    地図には2つの役割があり、厳密に分ける：
@@ -171,11 +229,17 @@ function buildWardMap(o){
     if(sw) t.style.strokeWidth = sw.toFixed(2)+'px';
     svg.appendChild(t);
   }
+  /* 有名な地名クイズの解説：地名の印と答えの区名を大きく出し、それに重なる小さい区名は出さない */
+  const pin = o.place && placeLayout(o, view, wardBounds, n=>n+'区');
   for(const k in WARDS){
     const bare = k.replace(/区$/,'');
     if(o.mode==='browse' && o.revealed && o.revealed.has(bare)) drawLabel(bare);
-    if(o.mode==='reveal') drawLabel(bare); // 解説用：全区名を最初から表示
+    if(o.mode==='reveal'){ // 解説用：全区名を最初から表示
+      if(pin){ const b = wardBounds(bare); if(markOf(bare) || pin.hits(b.cx, b.cy, bare.length+1, wardFontSize(bare))) continue; }
+      drawLabel(bare);
+    }
   }
+  if(pin) pin.draw(svg);
   wrap.appendChild(svg);
   if(o.interactive) bindGeoTap(svg, o, drawLabel);
   return {wrap:wrap, svg:svg, showLabel:drawLabel};
@@ -246,9 +310,12 @@ function buildTamaMap(o){
     /* 答えの名前と重なるほかの名前は出さない */
     const size = n=>markOf(n) ? 12 : (T.isIsland(n) ? 8 : Math.max(5.5, Math.min(8, T.box[n].w/U/n.length*.8)));
     const area = n=>{const p = labelPos(n, size(n), U), s = size(n)*U; return [p[0]-n.length*s/2, p[1]-s*.6, p[0]+n.length*s/2, p[1]+s*.6]};
-    const big = T.names.filter(markOf), hit = (a,b)=>a[0]<b[2] && b[0]<a[2] && a[1]<b[3] && b[1]<a[3];
-    T.names.filter(n=>!markOf(n) && !big.some(m=>hit(area(n),area(m)))).forEach(n=>label(n, size(n), 1.8, U));
+    const pin = o.place && placeLayout(o, view, n=>T.box[n], n=>n);
+    const big = pin ? [] : T.names.filter(markOf), hit = (a,b)=>a[0]<b[2] && b[0]<a[2] && a[1]<b[3] && b[1]<a[3];
+    T.names.filter(n=>!markOf(n) && !big.some(m=>hit(area(n),area(m)))
+      && !(pin && pin.hits(...labelPos(n, size(n), U), n.length, size(n)*U))).forEach(n=>label(n, size(n), 1.8, U));
     big.forEach(n=>label(n, 12, 3, U));
+    if(pin) pin.draw(svg);
   }
   wrap.appendChild(svg);
   if(o.interactive) bindGeoTap(svg, o, drawLabel);
@@ -259,6 +326,11 @@ function buildTamaMap(o){
 const GEO_ROUND = 10;
 function genGeoQ(){
   const S = geoSet();
+  if(S.places){
+    /* 有名な地名：1回の中では同じ地名を出さない */
+    const p = state.geo.deck.pop();
+    return {t:'place', place:p, target:p[2][0], answers:p[2], text: p[0]+'はどの'+S.unit+'？　地図から選んでください。'};
+  }
   const kind = pick(['where','adj']);
   if(kind==='where'){
     const target = pick(S.names);
@@ -277,6 +349,8 @@ function genGeoQ(){
 /* set：'ku'（23区）か 'tama'（23区外） */
 function startGeoSession(set){
   state.geo = {set:set||'ku', i:0, res:[], q:null, ans:false, revealed:new Set()};
+  const P = geoSet().places;
+  if(P) state.geo.deck = shuffle(P);
   nextGeoQ();
 }
 function nextGeoQ(){
@@ -366,12 +440,12 @@ function screenGeoQuiz(){
 
   w.appendChild(el('p','q-text',q.text));
 
-  if(q.t==='where'){
+  if(q.t==='where' || q.t==='place'){
     /* 解答は別の地図で行う：こちらは名前を出さない */
     w.appendChild(el('p','hint','下の地図をタップして解答してください。'));
     const answerMap = buildGeoMap({interactive:true, mode:'answer', onTap:(wardName)=>{
       if(G.ans) return;
-      gradeGeo(wardName===q.target, {picked:wardName});
+      gradeGeo((q.answers||[q.target]).indexOf(wardName)>=0, {picked:wardName});
     }});
     w.appendChild(answerMap.wrap);
   }
@@ -403,6 +477,12 @@ function geoFeedback(ok, ex){
     if(ex.picked && ex.picked!==q.target) marks.push({key:ex.picked, kind:'wrong'});
     body.innerHTML = '<b>'+S.full(q.target)+'</b>の位置はここです。'
       + (ex.picked && ex.picked!==q.target ? 'タップしたのは <b>'+S.full(ex.picked)+'</b> でした。' : '');
+  } else if(q.t==='place'){
+    const p = q.place, names = q.answers.map(n=>'<b>'+S.full(n)+'</b>').join('・');
+    q.answers.forEach(n=>marks.push({key:n, kind:'right'}));
+    if(!ok) marks.push({key:ex.picked, kind:'wrong'});
+    body.innerHTML = '<b>'+p[0]+'</b>（'+p[1]+'）は、'+names+(q.answers.length>1 ? 'にまたがっています（どれを押しても正解）。' : 'にあります。')
+      + (ok ? '' : 'タップしたのは <b>'+S.full(ex.picked)+'</b> でした。') + '<br>' + p[5];
   } else {
     marks.push({key:q.target, kind:'right'}); marks.push({key:q.answer, kind:'right'});
     body.innerHTML = '<b>'+S.full(q.target)+'</b>に隣接するのは '
@@ -411,7 +491,7 @@ function geoFeedback(ok, ex){
   card.appendChild(body);
   const mb = el('div'); mb.style.marginTop='14px';
   mb.appendChild(el('div','eyebrow','位置を確認'));
-  mb.appendChild(buildGeoMap({mode:'reveal', interactive:false, marks:marks}).wrap);
+  mb.appendChild(buildGeoMap({mode:'reveal', interactive:false, marks:marks, place:q.place}).wrap);
   card.appendChild(mb);
   const btn = el('button','btn', G.i+1>=GEO_ROUND ? '結果を見る' : '次の問題へ');
   btn.onclick=()=>{ G.i++; nextGeoQ(); };
@@ -456,5 +536,16 @@ function screenGeoTokyo(){
     + '<em>多摩の30市町村と、伊豆・小笠原の島の9町村を地図で答える。</em></span><span class="pick__a">›</span>';
   b2.onclick = ()=>startGeoSession('tama');
   w.appendChild(b2);
+  const b3 = el('button','pick');
+  b3.innerHTML = '<span class="pick__i">📍</span><span class="pick__b"><b>有名な地名クイズ（23区）</b>'
+    + '<em>「田園調布はどの区？」など、区の名前になっていない有名な地名を地図で答える。</em></span><span class="pick__a">›</span>';
+  b3.onclick = ()=>startGeoSession('placeKu');
+  w.appendChild(b3);
+  const b4 = el('button','pick');
+  b4.innerHTML = '<span class="pick__i">🏞️</span><span class="pick__b"><b>有名な地名クイズ（23区外）</b>'
+    + '<em>「吉祥寺はどの市町村？」など、多摩と島の有名な地名を地図で答える。</em></span><span class="pick__a">›</span>';
+  b4.onclick = ()=>startGeoSession('placeTama');
+  w.appendChild(b4);
+  w.appendChild(cap('地名の位置は目安です（国土数値情報の駅の位置と、国土地理院の住所検索をもとに作成）'));
   return w;
 }
