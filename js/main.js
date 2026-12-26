@@ -12,7 +12,7 @@ function screenGameSelect(){
   w.appendChild(b1);
   const b2=el('button','pick');
   b2.innerHTML='<span class="pick__i">🗼</span><span class="pick__b"><b>東京地理マスター</b>'
-    +'<em>23区の場所を、地図クイズで覚える。</em></span><span class="pick__a">›</span>';
+    +'<em>23区と、多摩・島の市町村の場所を、地図クイズで覚える。</em></span><span class="pick__a">›</span>';
   b2.onclick=()=>render('geoTokyo');
   w.appendChild(b2);
   const b3=el('button','pick');

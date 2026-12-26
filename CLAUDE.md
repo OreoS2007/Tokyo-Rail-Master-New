@@ -15,10 +15,11 @@ GitHub Pages（https://oreos2007.github.io/Tokyo-Rail-Master-New/）で公開し
 | `js/geo-national.js` | 全国地理マスター（47都道府県・旧国名） |
 | `js/main.js` | ゲーム選択画面・画面の一覧 `SCREENS` `OUTER_VIEWS`・起動処理（共用） |
 | `data/rail.js` | 23区・駅・路線のデータ `D`、名所 `SPOTS`、アイコン `ICONS` |
+| `data/tama.js` | 23区外39市町村の境界 `TAMA_PACKED`・隣接 `TAMA_ADJ`・名前の位置 `TAMA_LABEL` など |
 | `data/pref.js` | 都道府県の境界 `PREF_PACKED`・隣接 `PREF_ADJ` |
 | `data/kuni.js` | 旧国の境界 `KUNI_PACKED`・読み `KUNI_YOMI`・隣接 `KUNI_ADJ` |
 
-- 読み込みは `index.html` の `<script src>` で、この順：data/rail → common → rail → geo-tokyo → data/pref → data/kuni → geo-national → main。**順番を変えない**（後のファイルが、読み込みの時点で前のファイルの変数・関数を使っている。例：geo-tokyo は `WARDS`、geo-national は `PREF_PACKED`）
+- 読み込みは `index.html` の `<script src>` で、この順：data/rail → common → rail → data/tama → geo-tokyo → data/pref → data/kuni → geo-national → main。**順番を変えない**（後のファイルが、読み込みの時点で前のファイルの変数・関数を使っている。例：geo-tokyo は `WARDS`、geo-national は `PREF_PACKED`）
 - 普通の `<script>`（モジュールではない）なので、どのファイルの `const`・関数も全ファイルから使える。ただし、読み込みの時点で動く処理（`const X=...` の計算など）が使えるのは、それより前に読み込んだファイルのものだけ
 - 新しい画面を足したら、`js/main.js` の `SCREENS` に登録する（全ゲームを読み込んだあとでないと作れないため main に置いている）
 - **ファイルを変えたら、`index.html` の読み込みの `?v=日付` を新しい日付にする**（公開ページで、ブラウザに残った古いファイルと新しいファイルが混ざるのを防ぐ）。全ファイル同じ日付でよい
@@ -27,7 +28,7 @@ GitHub Pages（https://oreos2007.github.io/Tokyo-Rail-Master-New/）で公開し
 ゲーム選択画面に、次の3つをこの順で並べる。
 
 - **東京路線マスター**：23区の56路線・485駅
-- **東京地理マスター**：23区クイズ
+- **東京地理マスター**：23区クイズ、23区外クイズ（多摩・島しょ）
 - **全国地理マスター**：47都道府県クイズ、旧国名クイズ
 
 作業はゲームごとに別の会話に分けて進める。この会話がどのゲームを担当しているかは利用者の最初の依頼で判断し、
@@ -128,8 +129,9 @@ GitHub Pages（https://oreos2007.github.io/Tokyo-Rail-Master-New/）で公開し
 
 ## 東京地理マスター
 
-- 23区クイズ（画面：`geoTokyo` → `geoQuiz` → `geoResult`）
-- ファイル：`js/geo-tokyo.js`（区の形 `WARDS` は `js/rail.js` で作ったものを使う）
+- 23区クイズと23区外クイズ（画面はどちらも `geoTokyo` → `geoQuiz` → `geoResult`）
+- ファイル：`js/geo-tokyo.js`（区の形 `WARDS` は `js/rail.js` で作ったものを使う）、`data/tama.js`（23区外のデータ）
+- 出題・採点・確認用の地図・解説・結果は2つのクイズで共通。違い（名前・隣接・地図など）は `GEO_SETS`（`ku`／`tama`）にまとめ、遊んでいるほうを `state.geo.set` に入れる。`startGeoSession('ku')`／`startGeoSession('tama')` で始める。地図は `buildGeoMap` が `buildWardMap`／`buildTamaMap` を選ぶ
 - 主なコード：`WARD_ADJ`（23区の隣接。手作りのリスト。路線マスターの区の色分けでも使う）、`buildWardMap`、`genGeoQ`
 - 地図の区の色は `WARD_FILL`（8色）。路線マスターの地図とは別
 - 区の形は路線マスターと同じ `WARDS` を使う（共用）
@@ -138,6 +140,16 @@ GitHub Pages（https://oreos2007.github.io/Tokyo-Rail-Master-New/）で公開し
   - 確認用の地図の区名は画面上で約13px（表示幅から換算するので、地図を画面に出してから `showLabel` で描く）
   - 開閉のアニメーションは `element.animate()`（CSS の transition は閉じるときに動かないことがあった）。地図ボタンの位置から広がり、地図ボタンに向かって縮む（`atButton` がその時のボタン位置から計算）
   - 確認用ブラウザが裏に回っている・非表示のときはアニメーションが進まない。確かめるときは `getAnimations()` で止めて `currentTime` を動かして測る
+
+### 23区外クイズ（2026-12-27 追加）
+
+- 26市・3町1村（多摩）・島の2町7村の計39市町村。名前は「市・町・村」まで含めて扱う（`八王子市` など）
+- データ：国土数値情報（N03-20260101、`Tokyo-Master-Data\N03-20260101_13_GML.zip`）を mapshaper で市町村ごとに融合し、許容誤差50mで簡略化（23区と同じ）。簡略化の前後で隣接が変わらないことを確認済み
+- 隣接 `TAMA_ADJ`：簡略化前の境界線を実際に共有している組を計算で求めたもの（手作りではない）。共有はないが600m未満で接して見える5組（三鷹-府中など）は `TAMA_NEAR` に入れ、不正解の選択肢に出さない。23区とも接する市は `TAMA_KU`（解説に出す）
+- 隣接の問題は多摩の30市町村だけ（島は陸続きの隣がないため）。場所の問題は39市町村すべて
+- 島は地図の下段の3つの枠に描く（`TAMA` の `BOX`。枠どうしの縮尺は同じ、多摩より小さい縮尺）。0.15km²未満の小島と、小笠原村の父島列島・母島列島以外（聟島列島・硫黄島・西之島・南鳥島など）は省略。小さい島は、まわりの点線の円も押せる
+- 色は緑・赤を除いた5色で、隣り合う市町村は必ず別の色（`TAMA.color`）
+- 解説の地図は、答えの名前だけ大きく出し、小さい市町村は名前を上か下にずらして形を隠さない（`labelPos`）
 
 ---
 
